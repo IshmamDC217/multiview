@@ -1,0 +1,168 @@
+/* One layout, three skins. Every component reads these variables; a skin is just a set of values plus a
+   few targeted overrides (tile labels, corner style). Windows = glass, Linux and everything else = control,
+   macOS = daylight. */
+
+:root,
+[data-skin="glass"] {
+  --bg: #070a12;
+  --panel: rgba(255, 255, 255, 0.04);
+  --panel-strong: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #e8ecf5;
+  --muted: #8b93a7;
+  --accent: #8ab4ff;
+  --accent-ink: #070a12;
+  --accent-soft: rgba(138, 180, 255, 0.14);
+  --live: var(--accent);
+  --standby: #4a5266;
+  --warn: #f5b85c;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 22px;
+  --r-pill: 999px;
+  --font: "Outfit", system-ui, sans-serif;
+  --mono: "Outfit", system-ui, sans-serif;
+  --label-case: uppercase;
+  --label-track: 1.6px;
+  --label-size: 12px;
+  --title-weight: 400;
+  --shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  --glow: 0 0 10px var(--accent);
+  --screen-bg: #000;
+}
+
+[data-skin="control"] {
+  --bg: #0a0a0b;
+  --panel: #111114;
+  --panel-strong: #17171a;
+  --border: #242428;
+  --text: #ededed;
+  --muted: #9a9aa2;
+  --accent: #ff8a3d;
+  --accent-ink: #0a0a0b;
+  --accent-soft: rgba(255, 138, 61, 0.12);
+  --live: #ff8a3d;
+  --standby: #4ea1ff;
+  --warn: #ffd60a;
+  --r-sm: 0;
+  --r-md: 0;
+  --r-lg: 0;
+  --r-pill: 0;
+  --font: "Space Grotesk", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --label-case: uppercase;
+  --label-track: 2.4px;
+  --label-size: 12px;
+  --title-weight: 500;
+  --shadow: none;
+  --glow: none;
+}
+
+[data-skin="daylight"] {
+  --bg: #f2f4f7;
+  --panel: #ffffff;
+  --panel-strong: #ffffff;
+  --border: transparent;
+  --text: #10131a;
+  --muted: #5a6172;
+  --accent: #4f4fe0;
+  --accent-ink: #ffffff;
+  --accent-soft: #eef0ff;
+  --live: #1f9d5c;
+  --standby: #c26a00;
+  --warn: #c26a00;
+  --r-sm: 12px;
+  --r-md: 20px;
+  --r-lg: 28px;
+  --r-pill: 999px;
+  --font: "Plus Jakarta Sans", system-ui, sans-serif;
+  --mono: "Plus Jakarta Sans", system-ui, sans-serif;
+  --label-case: none;
+  --label-track: 0;
+  --label-size: 13px;
+  --title-weight: 700;
+  --shadow: 0 24px 60px rgba(16, 19, 26, 0.1);
+  --glow: none;
+  --screen-bg: #fff;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  transition: background 0.4s ease, color 0.4s ease;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--accent); }
+
+.label {
+  font-size: var(--label-size);
+  letter-spacing: var(--label-track);
+  text-transform: var(--label-case);
+  color: var(--muted);
+  font-weight: 500;
+}
+[data-skin="daylight"] .label { font-weight: 600; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+[data-skin="daylight"] .card { box-shadow: 0 1px 2px rgba(16, 19, 26, 0.06); }
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--standby);
+}
+.dot.live { background: var(--live); box-shadow: 0 0 8px var(--live); }
+[data-skin="control"] .dot { border-radius: 0; box-shadow: none; }
+[data-skin="daylight"] .dot.live { box-shadow: none; }
+
+.btn {
+  border: 1px solid var(--border);
+  background: transparent;
+  border-radius: var(--r-sm);
+  padding: 11px 18px;
+  font-size: 14px;
+  transition: transform 0.15s ease, background 0.2s ease;
+}
+.btn:hover { background: var(--panel-strong); }
+.btn:active { transform: scale(0.97); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+[data-skin="daylight"] .btn { border-radius: var(--r-pill); }
+[data-skin="control"] .btn { letter-spacing: 1.5px; text-transform: uppercase; font-size: 12px; }
+[data-skin="control"] .btn.primary { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--r-sm) + 4px);
+}
+.segmented button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: var(--r-sm);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+.segmented button.on { background: var(--accent-soft); color: var(--text); }
+[data-skin="control"] .segmented { padding: 0; gap: 0; }
+[data-skin="control"] .segmented button { letter-spacing: 1.5px; font-size: 12px; border-left: 1px solid var(--border); }
+[data-skin="control"] .segmented button:first-child { border-left: 0; }
+[data-skin="control"] .segmented button.on { background: var(--text); color: var(--bg); }
+[data-skin="daylight"] .segmented { border-radius: var(--r-pill); padding: 5px; }
+[data-skin="daylight"] .segmented button { border-radius: var(--r-pill); }
+[data-skin="daylight"] .segmented button.on { background: var(--text); color: #fff; }

@@ -1,0 +1,15 @@
+{
+  "name": "win",
+  "hub_host": "auto",
+  "sender": {
+    "fps": 30,
+    "bitrate": "3M",
+    "encoder": "auto",
+    "display": null
+  },
+  "wall": {
+    "order": ["win", "mac", "linux", "steamdeck"],
+    "labels": true
+  },
+  "viewer": { "player": "auto", "screen": null }
+}

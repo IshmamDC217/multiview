@@ -1,0 +1,107 @@
+<script>
+  import { fly } from "svelte/transition";
+  import { cubicOut } from "svelte/easing";
+  import MockScreen from "./MockScreen.svelte";
+  import { devices, hub, self } from "./state.svelte.js";
+
+  let { hostname } = $props();
+  let me = $derived(devices.find((d) => d.id === self.id));
+  let slot = $derived(devices.filter((d) => d.live).findIndex((d) => d.id === self.id) + 1);
+  let total = $derived(devices.filter((d) => d.live).length);
+
+  function toggle() {
+    self.sharing = !self.sharing;
+    if (me) me.live = self.sharing;
+  }
+</script>
+
+<section in:fly={{ y: 12, duration: 300, easing: cubicOut }}>
+  <header>
+    <span class="label">This device · {hostname}</span>
+    <h1>{self.id}</h1>
+    <div class="roles"><span class="role on">Sender</span><span class="role">Viewer</span><span class="role">Hub</span></div>
+  </header>
+
+  <div class="layout">
+    <div class="preview-wrap">
+      <div class="preview" class:paused={!self.sharing}>
+        <MockScreen kind="code" />
+        <span class="badge"><span class="dot" class:live={self.sharing}></span>{self.sharing ? "On the wall" : "Paused"}</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <button class="card share" class:on={self.sharing} aria-pressed={self.sharing} onclick={toggle}>
+        <span class="text">
+          <strong>{self.sharing ? "Sharing my screen" : "Not sharing"}</strong>
+          <span>{self.sharing && slot ? `Tile ${slot} of ${total} on ${hub.name}` : "Tap to put this screen back on the wall"}</span>
+        </span>
+        <span class="switch"><span class="knob"></span></span>
+      </button>
+
+      <div class="numbers">
+        <div class="card"><strong>{me?.fps ?? 0}</strong><span>fps</span></div>
+        <div class="card"><strong>{me?.mbps ?? 0}</strong><span>Mbps</span></div>
+        <div class="card"><strong>0.4s</strong><span>behind</span></div>
+        <div class="card"><strong>GPU</strong><span>{me?.encoder}</span></div>
+      </div>
+
+      <div class="card checks">
+        <div class="checks-head"><span class="label">Setup checks</span><span class="pass">{self.checks.length}/{self.checks.length} passing</span></div>
+        <ul>
+          {#each self.checks as [id, name]}
+            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--live)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><code>{id}</code>{name}</li>
+          {/each}
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  section { flex: 1; min-width: 0; padding: 28px 36px 32px; display: flex; flex-direction: column; gap: 22px; overflow-y: auto; }
+  header { display: flex; flex-direction: column; gap: 4px; }
+  h1 { margin: 0; font-size: 34px; font-weight: var(--title-weight); }
+  .roles { display: flex; gap: 6px; margin-top: 8px; }
+  .role { padding: 5px 11px; border-radius: var(--r-pill); font-size: 12px; border: 1px solid var(--border); color: var(--muted); }
+  .role.on { background: var(--accent-soft); color: var(--text); border-color: transparent; }
+  .layout { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
+  .preview-wrap { flex: 3 1 420px; min-width: 0; }
+  .preview { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow), 0 0 0 1px var(--border); transition: filter 0.4s ease, opacity 0.4s ease; }
+  .preview.paused { filter: grayscale(1) brightness(0.5); }
+  .badge { position: absolute; left: 12px; top: 12px; display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: var(--r-pill); font-size: 13px; background: rgba(7, 10, 18, 0.62); backdrop-filter: blur(10px); color: #e8ecf5; }
+  .side { flex: 2 1 320px; display: flex; flex-direction: column; gap: 14px; }
+
+  .share { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 18px; text-align: left; }
+  .share .text { display: flex; flex-direction: column; gap: 3px; }
+  .share strong { font-size: 16px; font-weight: 500; }
+  .share .text span { font-size: 13px; color: var(--muted); }
+  .switch { width: 50px; height: 30px; flex: none; border-radius: 999px; padding: 3px; background: var(--standby); display: flex; transition: background 0.25s ease; }
+  .knob { width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
+  .share.on .switch { background: var(--accent); }
+  .share.on .knob { transform: translateX(20px); }
+
+  .numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .numbers .card { padding: 12px 8px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+  .numbers strong { font-size: 19px; font-weight: 400; }
+  .numbers span { font-size: 11px; color: var(--muted); }
+
+  .checks { padding: 14px 16px; }
+  .checks-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
+  .pass { font-size: 12px; color: var(--live); font-weight: 600; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
+  li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  code { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; }
+
+  :global([data-skin="control"]) h1 { letter-spacing: 2px; text-transform: uppercase; font-weight: 600; }
+  :global([data-skin="control"]) .role, :global([data-skin="control"]) .badge { border-radius: 0; font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; }
+  :global([data-skin="control"]) .switch, :global([data-skin="control"]) .knob { border-radius: 0; }
+  :global([data-skin="control"]) .numbers strong { font-family: var(--mono); }
+  :global([data-skin="daylight"]) h1 { font-size: 40px; letter-spacing: -1.2px; }
+  :global([data-skin="daylight"]) .share.on { background: var(--accent); color: #fff; }
+  :global([data-skin="daylight"]) .share.on .text span { color: rgba(255, 255, 255, 0.85); }
+  :global([data-skin="daylight"]) .share.on .switch { background: rgba(255, 255, 255, 0.3); }
+  :global([data-skin="daylight"]) .badge { background: #fff; color: #10131a; font-weight: 600; }
+  :global([data-skin="daylight"]) .numbers .card { background: #f2f4f7; box-shadow: none; }
+  :global([data-skin="daylight"]) .numbers strong { font-weight: 700; }
+</style>
