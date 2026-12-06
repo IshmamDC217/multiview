@@ -7,6 +7,7 @@ fn main() {
     match args.get(1).map(String::as_str) {
         Some("doctor") => std::process::exit(multiview_app_lib::mvcore::doctor::cli(&args[2..])),
         Some("send") => std::process::exit(multiview_app_lib::mvcore::sender::cli()),
+        Some("hub") => std::process::exit(multiview_app_lib::mvcore::hub::cli()),
         _ => {}
     }
     multiview_app_lib::run()

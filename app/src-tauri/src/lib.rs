@@ -52,11 +52,43 @@ async fn sender_stop(app: tauri::AppHandle) -> mvcore::sender::Status {
     .unwrap_or_default()
 }
 
+#[tauri::command]
+fn hub_status(svc: tauri::State<'_, mvcore::hub::Service>) -> mvcore::hub::Status {
+    svc.status()
+}
+
+#[tauri::command]
+fn hub_start(svc: tauri::State<'_, mvcore::hub::Service>) -> mvcore::hub::Status {
+    svc.start();
+    svc.status()
+}
+
+#[tauri::command]
+async fn hub_stop(app: tauri::AppHandle) -> mvcore::hub::Status {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<mvcore::hub::Service>();
+        svc.stop();
+        svc.status()
+    })
+    .await
+    .unwrap_or_default()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(mvcore::sender::Service::default())
-        .invoke_handler(tauri::generate_handler![platform, run_checks, sender_status, sender_start, sender_stop])
-        .run(tauri::generate_context!())
-        .expect("error while running multiview");
+        .manage(mvcore::hub::Service::default())
+        .invoke_handler(tauri::generate_handler![platform, run_checks, sender_status, sender_start, sender_stop, hub_status, hub_start, hub_stop])
+        .build(tauri::generate_context!())
+        .expect("error while building multiview")
+        .run(|app, event| {
+            // MediaMTX and ffmpeg are separate processes: stop them with the app, or they outlive it.
+            if let tauri::RunEvent::Exit = event {
+                use tauri::Manager;
+                app.state::<mvcore::sender::Service>().stop();
+                app.state::<mvcore::hub::Service>().stop();
+            }
+        });
 }

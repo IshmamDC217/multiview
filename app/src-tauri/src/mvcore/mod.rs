@@ -4,6 +4,8 @@ pub mod config;
 pub mod discovery;
 pub mod doctor;
 pub mod encoders;
+pub mod hub;
 pub mod media;
+pub mod mediamtx;
 pub mod sender;
 pub mod util;

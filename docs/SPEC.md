@@ -103,7 +103,7 @@ All keys: see `DEFAULTS` in `mvkit/config.py`. `multiview.example.json` shows th
 
 | ID | Requirement | Check |
 |---|---|---|
-| H1 | MediaMTX 1.9+ (`python3 multiview.py install-hub` downloads it into `.multiview/bin`) | doctor H1 |
+| H1 | MediaMTX 1.22+ (`python3 multiview.py install-hub` downloads it into `.multiview/bin`) | doctor H1 |
 | H2 | Ports 8554 and 9997 are free, or held by this hub | doctor H2 |
 | H3 | Self-test: 3 synthetic senders become a 1920x1080 wall at full frame rate | doctor H3 |
 | H4 | Self-test: when one drops, the wall re-lays out and keeps streaming | doctor H4 |

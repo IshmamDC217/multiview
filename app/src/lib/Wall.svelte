@@ -4,6 +4,7 @@
   import { cubicOut } from "svelte/easing";
   import Tile from "./Tile.svelte";
   import { devices, hub, viewers, log } from "./state.svelte.js";
+  import { local, inApp } from "./hub.svelte.js";
 
   let layout = $state("auto");
   const LAYOUTS = [["auto", "Auto"], ["2x2", "2×2"], ["3x3", "3×3"], ["focus", "Focus"]];
@@ -20,7 +21,7 @@
   // Focus: the lead tile covers 4 of the 9 cells, so 6 tiles fill it.
   let empty = $derived(Math.max(0, (layout === "focus" ? grid.slots : grid.cols * grid.rows) - live.length));
   let mbps = $derived(live.reduce((s, d) => s + d.mbps, 0).toFixed(1));
-  let watching = $derived(viewers.filter((v) => v.on).length);
+  let watching = $derived(inApp() ? local.watching : viewers.filter((v) => v.on).length);
 </script>
 
 <section class="wall-view">
@@ -56,6 +57,12 @@
         <div class="slot"></div>
       {/each}
     </div>
+    {#if !live.length}
+      <div class="waiting" in:fade>
+        <strong>{hub.live ? "Waiting for devices" : "No hub running on this device"}</strong>
+        <span>{hub.live ? "Turn on sharing on any device and it appears here." : "Start the hub from the sidebar to see the wall."}</span>
+      </div>
+    {/if}
   </div>
 
   <div class="stats">
@@ -66,6 +73,8 @@
       <span class="label">Latest</span>
       {#each log.slice(0, 3) as e (e.t + e.text)}
         <div class="entry" in:fade={{ duration: 300 }}><span>{e.t}</span>{e.text}</div>
+      {:else}
+        <div class="entry">{hub.live ? `${live.length} on the wall · ${local.restarts} re-layouts` : "nothing yet"}</div>
       {/each}
     </div>
   </div>
@@ -78,11 +87,14 @@
   p { margin: 6px 0 0; font-size: 14px; color: var(--muted); }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-  .frame { aspect-ratio: 16 / 9; width: 100%; max-height: calc(100vh - 290px); margin: 0 auto; padding: 8px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .frame { position: relative; aspect-ratio: 16 / 9; width: 100%; max-height: calc(100vh - 290px); margin: 0 auto; padding: 8px; border-radius: var(--r-lg); background: var(--panel); border: 1px solid var(--border); box-shadow: var(--shadow); }
   .grid { height: 100%; display: grid; gap: 8px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); }
   .cell { display: flex; min-width: 0; min-height: 0; }
   .cell > :global(*) { flex: 1; }
   .grid.focus .lead { grid-column: span 2; grid-row: span 2; }
+  .waiting { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; pointer-events: none; }
+  .waiting strong { font-size: 20px; font-weight: 500; }
+  .waiting span { font-size: 14px; color: var(--muted); }
   .slot { border-radius: var(--r-md); background: rgba(255, 255, 255, 0.02); border: 1px dashed var(--border); }
 
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 14px; }

@@ -1,6 +1,7 @@
 <script>
   import { devices, hub, viewers } from "./state.svelte.js";
   import { SKINS } from "./platform.js";
+  import { local, setHub, inApp } from "./hub.svelte.js";
 
   let { view = $bindable(), skin, onSkin } = $props();
 </script>
@@ -17,9 +18,26 @@
   </div>
 
   <div class="card hub">
-    <div class="row"><span class="label">Hub</span><span class="live"><span class="dot live"></span>Live</span></div>
-    <strong>{hub.name}</strong>
-    <span class="addr">rtsp://{hub.address}</span>
+    <div class="row">
+      <span class="label">Hub</span>
+      {#if hub.live}<span class="live"><span class="dot live"></span>Live</span>{/if}
+    </div>
+    {#if inApp()}
+      <strong>{local.state === "live" ? "Running on this device" : local.state === "starting" ? "Starting…" : local.state === "error" ? "Couldn't start" : "Not running here"}</strong>
+      {#if local.state === "live"}
+        <span class="addr">rtsp://{hub.address}/wall</span>
+      {:else if local.state === "error"}
+        <span class="addr err">{local.message}</span>
+      {:else}
+        <span class="addr">Run the hub here, or point this device at another one.</span>
+      {/if}
+      <button class="btn" class:primary={local.state !== "live"} disabled={local.busy || local.state === "starting"} onclick={() => setHub(local.state !== "live")}>
+        {local.state === "live" ? "Stop hub" : "Start hub here"}
+      </button>
+    {:else}
+      <strong>{hub.name}</strong>
+      <span class="addr">rtsp://{hub.address}</span>
+    {/if}
   </div>
 
   <nav class="segmented" aria-label="View">
@@ -34,12 +52,13 @@
         <span class="dot" class:live={d.live}></span>
         <div class="text">
           <span class="name">{d.id}</span>
-          <span class="meta">{d.live ? `${d.os} · ${d.fps} fps · ${d.encoder}` : "reconnecting…"}</span>
+          <span class="meta">{d.live ? [d.os, `${d.fps} fps`, d.encoder].filter(Boolean).join(" · ") : "reconnecting…"}</span>
         </div>
       </div>
     {/each}
   </div>
 
+  {#if viewers.length}
   <div class="group">
     <div class="row head"><span class="label">Viewers</span></div>
     {#each viewers as v (v.id)}
@@ -49,6 +68,7 @@
       </div>
     {/each}
   </div>
+  {/if}
 
   <div class="skins">
     <span class="label">Look</span>
@@ -65,7 +85,10 @@
   .brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 500; }
   .hub { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
   .hub strong { font-size: 17px; font-weight: 500; }
-  .addr { font-size: 13px; color: var(--muted); font-family: var(--mono); }
+  .addr { font-size: 13px; color: var(--muted); font-family: var(--mono); word-break: break-all; }
+  .addr.err { color: #ff8a8a; font-family: var(--font); }
+  .hub .btn { margin-top: 8px; padding: 9px 14px; }
+  .hub .btn:disabled { opacity: 0.6; cursor: progress; }
   .row { display: flex; justify-content: space-between; align-items: center; }
   .live { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--live); }
   nav button { flex: 1; }

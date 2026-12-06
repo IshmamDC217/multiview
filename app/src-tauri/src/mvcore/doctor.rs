@@ -8,7 +8,8 @@ use serde::Serialize;
 
 use super::config::{self, Config};
 use super::encoders::Encoder;
-use super::{capture, discovery, encoders, media, util};
+use super::hub::Hub;
+use super::{capture, discovery, encoders, media, mediamtx, util};
 
 #[derive(Clone, Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "UPPERCASE")]
@@ -199,12 +200,149 @@ fn sender(cfg: &Config, enc: &Encoder, final_: bool, out: &mut Vec<Check>) {
     }
 }
 
+fn wait_until(seconds: u64, mut cond: impl FnMut() -> bool) -> bool {
+    let end = std::time::Instant::now() + Duration::from_secs(seconds);
+    while std::time::Instant::now() < end {
+        if cond() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(500));
+    }
+    false
+}
+
+fn wait_wall(rtsp: u16, api: u16) -> Option<media::Probe> {
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while std::time::Instant::now() < end {
+        if mediamtx::ready_names(api).is_some_and(|n| n.iter().any(|x| x == "wall")) {
+            if let Ok(p) = media::probe(&format!("rtsp://127.0.0.1:{rtsp}/wall"), Some(3.0), Duration::from_secs(15)) {
+                return Some(p);
+            }
+        }
+        std::thread::sleep(Duration::from_secs(1));
+    }
+    None
+}
+
+/// H3 + H4: a throwaway hub on spare ports, fed by synthetic senders, must build and rebuild the wall.
+fn selftest(cfg: &Config, out: &mut Vec<Check>) {
+    let (rtsp, api) = (18554u16, 19997u16);
+    let mut hub = Hub::new(cfg.clone(), Some(rtsp), Some(api), "selftest");
+    if let Err(e) = hub.start(false) {
+        out.push(check("H3", Status::Fail, "hub builds the wall from live devices", e, ""));
+        return;
+    }
+    let Some(ff) = media::ffmpeg() else { return };
+    let mut fakes: Vec<std::process::Child> = ["0x3b6ea5", "0xa53b6e", "0x6ea53b"]
+        .iter()
+        .enumerate()
+        .filter_map(|(i, colour)| {
+            std::process::Command::new(&ff)
+                .args(["-hide_banner", "-loglevel", "error", "-re", "-f", "lavfi", "-i"])
+                .arg(format!("testsrc2=size=640x360:rate=30,drawbox=c={colour}:t=fill:w=120:h=120"))
+                .args(["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-g", "30", "-bf", "0", "-pix_fmt", "yuv420p", "-f", "rtsp", "-rtsp_transport", "tcp"])
+                .arg(format!("rtsp://127.0.0.1:{rtsp}/fake-{i}"))
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .ok()
+        })
+        .collect();
+    let stop_fakes = |fakes: &mut Vec<std::process::Child>| {
+        for f in fakes.iter_mut() {
+            let _ = f.kill();
+            let _ = f.wait();
+        }
+    };
+    if !wait_until(15, || hub.live().is_some_and(|l| l.len() == 3)) {
+        out.push(check("H3", Status::Fail, "hub builds the wall from live devices", format!("fake senders not ready: {:?}", hub.live()), "is libx264 in this ffmpeg build?"));
+        stop_fakes(&mut fakes);
+        return;
+    }
+    hub.step();
+    let w = &cfg.wall;
+    let got = wait_wall(rtsp, api);
+    let ok = got.as_ref().is_some_and(|p| (p.width, p.height) == (w.width, w.height) && p.frames.unwrap_or(0) >= w.fps as u64);
+    out.push(check(
+        "H3",
+        if ok { Status::Pass } else { Status::Fail },
+        "hub builds the wall from live devices",
+        got.as_ref().map(|p| format!("3 devices -> {} {}x{}, {} frames", p.codec, p.width, p.height, p.frames.unwrap_or(0))).unwrap_or("no wall stream".into()),
+        "see .multiview/logs/compositor-selftest.log",
+    ));
+    if ok {
+        // H4: a device drops out; the wall must re-lay out and keep streaming.
+        let _ = fakes[0].kill();
+        let _ = fakes[0].wait();
+        let before = hub.restarts;
+        let want = vec!["fake-1".to_string(), "fake-2".to_string()];
+        let changed = wait_until(20, || {
+            hub.step();
+            hub.restarts > before && hub.current.as_ref() == Some(&want)
+        });
+        let got = if changed { wait_wall(rtsp, api) } else { None };
+        out.push(check(
+            "H4",
+            if got.is_some() { Status::Pass } else { Status::Fail },
+            "wall recovers when a device drops",
+            format!("re-laid out to {:?}", hub.current.clone().unwrap_or_default()),
+            "see .multiview/logs/compositor-selftest.log",
+        ));
+    }
+    stop_fakes(&mut fakes);
+    hub.stop();
+}
+
+fn hub_checks(cfg: &Config, final_: bool, out: &mut Vec<Check>) {
+    let Some(bin) = mediamtx::binary() else {
+        out.push(check("H1", Status::Fail, "MediaMTX installed", "not found", "python3 multiview.py install-hub (or put mediamtx in .multiview/bin)"));
+        return;
+    };
+    let (text, num) = mediamtx::version(&bin);
+    let ok = num.is_none_or(|v| v >= mediamtx::MIN_VERSION);
+    out.push(check("H1", if ok { Status::Pass } else { Status::Fail }, format!("MediaMTX {text}"), bin.display().to_string(), "needs 1.22+: python3 multiview.py install-hub"));
+    if !ok {
+        return;
+    }
+    let (rtsp, api) = (cfg.ports.rtsp, cfg.ports.api);
+    let running = mediamtx::paths(api).is_some();
+    let free = |p: u16| std::net::TcpListener::bind(("0.0.0.0", p)).is_ok();
+    if running {
+        out.push(check("H2", Status::Pass, format!("ports {rtsp}/{api}"), "hub already running", ""));
+    } else if free(rtsp) && free(api) {
+        out.push(check("H2", Status::Pass, format!("ports {rtsp}/{api} free"), "", ""));
+    } else {
+        out.push(check("H2", Status::Fail, format!("ports {rtsp}/{api} free"), "in use by another program", "stop it, or change ports in multiview.local.json on every device"));
+    }
+
+    selftest(cfg, out);
+
+    if cfg!(windows) {
+        let r = util::run(std::process::Command::new("netsh").args(["advfirewall", "firewall", "show", "rule", "name=multiview-rtsp"]), Duration::from_secs(10));
+        out.push(check("H5", if r.ok() { Status::Pass } else { Status::Fail }, "firewall allows inbound RTSP", "", format!("(admin) netsh advfirewall firewall add rule name=multiview-rtsp dir=in action=allow protocol=TCP localport={rtsp}")));
+    } else {
+        out.push(check("H5", Status::Pass, "firewall allows inbound RTSP", "not checked on this OS; see docs/platforms/", ""));
+    }
+
+    if running {
+        match media::probe(&format!("rtsp://127.0.0.1:{rtsp}/wall"), Some(2.0), Duration::from_secs(12)) {
+            Ok(p) => out.push(check("H6", Status::Pass, "hub service is serving /wall", format!("{}x{}", p.width, p.height), "")),
+            Err(e) => out.push(check("H6", Status::Fail, "hub service is serving /wall", e, "check .multiview/logs/compositor-hub.log")),
+        }
+    } else {
+        out.push(check("H6", if final_ { Status::Fail } else { Status::Warn }, "hub service is serving /wall", "hub not running", "start the hub in the app, or install it as a login service (docs/SPEC.md R-AUTO)"));
+    }
+}
+
 pub fn run(role: &str, final_: bool) -> Vec<Check> {
     let (cfg, problems) = config::load();
     let mut out = Vec::new();
     if let Some(enc) = common(role, &cfg, &problems, &mut out) {
-        if role == "sender" {
-            sender(&cfg, &enc, final_, &mut out);
+        match role {
+            "sender" => sender(&cfg, &enc, final_, &mut out),
+            "hub" => hub_checks(&cfg, final_, &mut out),
+            _ => {}
         }
     }
     out
@@ -220,7 +358,7 @@ pub fn cli(args: &[String]) -> i32 {
     if json {
         println!("{}", serde_json::json!({ "role": role, "exit": code, "checks": checks }));
     } else {
-        println!("multiview doctor  role={role}{}  (Rust core: common + sender checks so far)", if final_ { " (final)" } else { "" });
+        println!("multiview doctor  role={role}{}  (Rust core: common, sender and hub checks)", if final_ { " (final)" } else { "" });
         for c in &checks {
             let status = format!("{:?}", c.status).to_uppercase();
             let detail = if c.detail.is_empty() { String::new() } else { format!("  ({})", c.detail) };

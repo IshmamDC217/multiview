@@ -13,7 +13,7 @@ from pathlib import Path
 from .util import BIN, STATE, exe, find_tool, os_name, run
 
 RELEASES = "https://api.github.com/repos/bluenviron/mediamtx/releases/latest"
-MIN_VERSION = (1, 9, 0)
+MIN_VERSION = (1, 22, 0)  # rtspTransports and moq below are unknown to older versions
 
 
 def binary() -> str | None:
@@ -72,16 +72,22 @@ def install() -> str:
 
 
 def write_config(path: Path, rtsp_port: int, api_port: int) -> Path:
-    """Minimal config: RTSP over TCP for everyone on the LAN, API on localhost only, everything else off."""
+    """Minimal config: RTSP over TCP for everyone on the LAN, API on localhost only, everything else off.
+
+    TCP-only RTSP and no MoQ mean no fixed UDP 8000/8001 or TCP 8892 listeners, so the doctor's self-test
+    hub can run beside the real one, and MoQ's self-signed certificate is never generated.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         "logLevel: info\n"
         "rtsp: yes\n"
         f"rtspAddress: :{rtsp_port}\n"
+        "rtspTransports: [tcp]\n"
         "rtmp: no\n"
         "hls: no\n"
         "webrtc: no\n"
         "srt: no\n"
+        "moq: no\n"
         "api: yes\n"
         f"apiAddress: 127.0.0.1:{api_port}\n"
         "paths:\n"

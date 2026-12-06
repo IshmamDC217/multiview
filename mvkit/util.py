@@ -110,6 +110,10 @@ def tcp_open(host: str, port: int, timeout: float = 2.0) -> bool:
 
 def port_free(port: int) -> bool:
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # Like a real server (and Rust's std): ignore TIME_WAIT leftovers from a hub that just stopped.
+    # Not on Windows, where SO_REUSEADDR would let us bind over a live listener.
+    if os_name() != "windows":
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("0.0.0.0", port))
         return True

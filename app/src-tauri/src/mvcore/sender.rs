@@ -179,7 +179,13 @@ fn work(status: Arc<Mutex<Status>>, stop: Arc<AtomicBool>) {
 
 /// `multiview-app send`: run the sender in the foreground, printing state changes.
 pub fn cli() -> i32 {
-    let svc = Service::default();
+    let svc = Arc::new(Service::default());
+    // Ctrl+C or a service manager's stop: shut down MediaMTX / ffmpeg first, or they outlive us.
+    let on_signal = svc.clone();
+    let _ = ctrlc::set_handler(move || {
+        on_signal.stop();
+        std::process::exit(0);
+    });
     svc.start();
     let mut last = String::new();
     loop {

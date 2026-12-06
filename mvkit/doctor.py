@@ -182,7 +182,7 @@ class Doctor:
         text, num = mediamtx.version(binary)
         ok = num is None or num >= mediamtx.MIN_VERSION
         self.add("H1", PASS if ok else FAIL, f"MediaMTX {text}", binary,
-                 fix="python3 multiview.py install-hub (needs 1.9+)")
+                 fix="python3 multiview.py install-hub (needs 1.22+)")
         if not ok:
             return
 

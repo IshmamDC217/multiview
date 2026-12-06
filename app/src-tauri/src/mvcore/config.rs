@@ -68,16 +68,37 @@ impl Sender {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
+pub struct Wall {
+    pub width: u32,
+    pub height: u32,
+    pub fps: u32,
+    pub bitrate: String,
+    pub encoder: String,
+    /// Device names placed first, left to right, top to bottom.
+    pub order: Vec<String>,
+    pub labels: bool,
+    pub max_tiles: usize,
+}
+
+impl Default for Wall {
+    fn default() -> Self {
+        Wall { width: 1920, height: 1080, fps: 30, bitrate: "8M".into(), encoder: "auto".into(), order: vec![], labels: true, max_tiles: 16 }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Config {
     pub name: String,
     pub hub_host: String,
     pub ports: Ports,
     pub sender: Sender,
+    pub wall: Wall,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Config { name: String::new(), hub_host: "auto".into(), ports: Ports::default(), sender: Sender::default() }
+        Config { name: String::new(), hub_host: "auto".into(), ports: Ports::default(), sender: Sender::default(), wall: Wall::default() }
     }
 }
 
