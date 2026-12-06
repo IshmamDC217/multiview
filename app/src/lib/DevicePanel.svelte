@@ -2,12 +2,17 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import MockScreen from "./MockScreen.svelte";
+  import { onMount } from "svelte";
   import { devices, hub, self } from "./state.svelte.js";
+  import { checks, runChecks } from "./checks.svelte.js";
 
   let { hostname } = $props();
   let me = $derived(devices.find((d) => d.id === self.id));
   let slot = $derived(devices.filter((d) => d.live).findIndex((d) => d.id === self.id) + 1);
   let total = $derived(devices.filter((d) => d.live).length);
+
+  let passing = $derived(checks.list.filter((c) => c.status === "PASS" || c.status === "WARN").length);
+  onMount(() => { if (!checks.list.length) runChecks("sender"); });
 
   function toggle() {
     self.sharing = !self.sharing;
@@ -47,12 +52,33 @@
       </div>
 
       <div class="card checks">
-        <div class="checks-head"><span class="label">Setup checks</span><span class="pass">{self.checks.length}/{self.checks.length} passing</span></div>
+        <div class="checks-head">
+          <span class="label">Setup checks</span>
+          {#if checks.running}
+            <span class="pass running">checking…</span>
+          {:else}
+            <button class="rerun" onclick={() => runChecks()} title="Last run {checks.ran}">{passing}/{checks.list.length} passing · run again</button>
+          {/if}
+        </div>
         <ul>
-          {#each self.checks as [id, name]}
-            <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--live)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg><code>{id}</code>{name}</li>
+          {#each checks.list as c (c.id)}
+            <li class={c.status.toLowerCase()} title={c.fix || c.detail}>
+              {#if c.status === "PASS"}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--live)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="pass" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+              {:else if c.status === "WARN"}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--warn)" stroke-width="2.4" stroke-linecap="round" aria-label="warning" role="img"><path d="M12 7v6M12 17v.5"></path></svg>
+              {:else if c.status === "FAIL"}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ff5c5c" stroke-width="2.4" stroke-linecap="round" aria-label="fail" role="img"><path d="M7 7l10 10M17 7L7 17"></path></svg>
+              {:else}
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2.4" stroke-linecap="round" aria-label="skipped" role="img"><path d="M6 12h12"></path></svg>
+              {/if}
+              <code>{c.id}</code><span class="title">{c.title}</span>
+            </li>
+          {:else}
+            {#each { length: 5 } as _}<li class="ghost"><span></span></li>{/each}
           {/each}
         </ul>
+        <p class="next">Sender, hub and viewer checks join this list as they move to Rust.</p>
       </div>
     </div>
   </div>
@@ -91,7 +117,15 @@
   .pass { font-size: 12px; color: var(--live); font-weight: 600; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; }
   li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-  code { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; }
+  code { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 22px; flex: none; }
+  .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  li.fail .title { color: #ff8a8a; }
+  li.ghost span { display: block; height: 14px; width: 80%; border-radius: 4px; background: var(--panel-strong); animation: pulse 1.2s ease-in-out infinite alternate; }
+  .running { color: var(--muted); animation: pulse 0.9s ease-in-out infinite alternate; }
+  .rerun { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 600; color: var(--live); }
+  .rerun:hover { text-decoration: underline; }
+  .next { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  @keyframes pulse { from { opacity: 0.45; } to { opacity: 1; } }
 
   :global([data-skin="control"]) h1 { letter-spacing: 2px; text-transform: uppercase; font-weight: 600; }
   :global([data-skin="control"]) .role, :global([data-skin="control"]) .badge { border-radius: 0; font-family: var(--mono); letter-spacing: 1px; text-transform: uppercase; }

@@ -18,11 +18,7 @@ export const viewers = $state([
 export const log = $state([{ t: "17:38:02", text: "hub up · nvenc" }]);
 
 // This device's own sender (the "This device" view).
-export const self = $state({ id: "linux", sharing: true, checks: [
-  ["C1", "Python / runtime"], ["C2", "Configuration"], ["C3", "ffmpeg 7.1"], ["C4", "RTSP, lavfi, xstack"],
-  ["C5", "Encoder h264_vaapi"], ["S1", "Screen capture"], ["S2", "Keeps up in real time"],
-  ["S3", "Picture has content"], ["S4", "Hub reachable"], ["S5", "Publish and read back"], ["S6", "Live on the hub"],
-] });
+export const self = $state({ id: "linux", sharing: true });
 
 const stamp = () => new Date().toTimeString().slice(0, 8);
 

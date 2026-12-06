@@ -1,5 +1,7 @@
 use serde::Serialize;
 
+pub mod mvcore;
+
 #[derive(Serialize)]
 struct Platform {
     /// "windows", "macos", "linux", or whatever Rust calls the OS ("freebsd", ...).
@@ -17,18 +19,19 @@ fn platform() -> Platform {
         "macos" => "daylight",
         _ => "control",
     };
-    let hostname = std::env::var("HOSTNAME")
-        .or_else(|_| std::env::var("COMPUTERNAME"))
-        .ok()
-        .or_else(|| std::fs::read_to_string("/etc/hostname").ok().map(|s| s.trim().to_string()))
-        .unwrap_or_else(|| "this-device".into());
-    Platform { os, default_skin, hostname }
+    Platform { os, default_skin, hostname: mvcore::util::hostname() }
+}
+
+/// The spec's checks for a role. They spawn ffmpeg test encodes, so run off the UI thread.
+#[tauri::command]
+async fn run_checks(role: String) -> Vec<mvcore::doctor::Check> {
+    tauri::async_runtime::spawn_blocking(move || mvcore::doctor::run(&role)).await.unwrap_or_default()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![platform])
+        .invoke_handler(tauri::generate_handler![platform, run_checks])
         .run(tauri::generate_context!())
         .expect("error while running multiview");
 }
