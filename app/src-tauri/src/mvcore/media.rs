@@ -98,3 +98,51 @@ pub fn filters() -> &'static HashSet<String> {
 pub fn supports(format: &str, need: &str) -> bool {
     formats().get(format).map(|f| need.chars().all(|c| f.contains(c))).unwrap_or(false)
 }
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct Probe {
+    pub codec: String,
+    pub width: u32,
+    pub height: u32,
+    pub frames: Option<u64>,
+}
+
+/// First video stream of a file or URL; with `seconds`, decode that long and count frames.
+pub fn probe(src: &str, seconds: Option<f32>, timeout: Duration) -> Result<Probe, String> {
+    let fp = ffprobe().ok_or("ffprobe not found")?;
+    let mut cmd = Command::new(fp);
+    cmd.args(["-v", "error"]);
+    if src.starts_with("rtsp://") {
+        cmd.args(["-rtsp_transport", "tcp", "-timeout", "5000000"]);
+    }
+    if let Some(s) = seconds {
+        cmd.args(["-read_intervals", &format!("%+{s}"), "-count_frames"]);
+    }
+    cmd.args(["-select_streams", "v:0", "-show_entries", "stream=codec_name,width,height,nb_read_frames", "-of", "json", src]);
+    let r = run(&mut cmd, timeout);
+    if !r.ok() {
+        let e = r.err_tail(2);
+        return Err(if e.is_empty() { format!("ffprobe exited {}", r.code) } else { e });
+    }
+    let v: serde_json::Value = serde_json::from_slice(&r.stdout).map_err(|_| "ffprobe returned invalid JSON")?;
+    let s = v["streams"].get(0).ok_or("no video stream")?;
+    Ok(Probe {
+        codec: s["codec_name"].as_str().unwrap_or("").into(),
+        width: s["width"].as_u64().unwrap_or(0) as u32,
+        height: s["height"].as_u64().unwrap_or(0) as u32,
+        frames: s["nb_read_frames"].as_str().and_then(|f| f.parse().ok()),
+    })
+}
+
+/// Brightest minus darkest pixel of a 64x36 grey thumbnail of the last second. ~0 = a blank frame.
+pub fn luma_spread(path: &str) -> Option<u8> {
+    let ff = ffmpeg()?;
+    let r = run(
+        Command::new(ff).args(["-hide_banner", "-loglevel", "error", "-sseof", "-1", "-i", path, "-vf", "scale=64:36,format=gray", "-frames:v", "1", "-f", "rawvideo", "-"]),
+        Duration::from_secs(20),
+    );
+    if !r.ok() || r.stdout.is_empty() {
+        return None;
+    }
+    Some(r.stdout.iter().max()? - r.stdout.iter().min()?)
+}

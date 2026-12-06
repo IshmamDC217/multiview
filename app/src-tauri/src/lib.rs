@@ -24,14 +24,39 @@ fn platform() -> Platform {
 
 /// The spec's checks for a role. They spawn ffmpeg test encodes, so run off the UI thread.
 #[tauri::command]
-async fn run_checks(role: String) -> Vec<mvcore::doctor::Check> {
-    tauri::async_runtime::spawn_blocking(move || mvcore::doctor::run(&role)).await.unwrap_or_default()
+async fn run_checks(role: String, final_: Option<bool>) -> Vec<mvcore::doctor::Check> {
+    tauri::async_runtime::spawn_blocking(move || mvcore::doctor::run(&role, final_.unwrap_or(false))).await.unwrap_or_default()
+}
+
+#[tauri::command]
+fn sender_status(svc: tauri::State<'_, mvcore::sender::Service>) -> mvcore::sender::Status {
+    svc.status()
+}
+
+#[tauri::command]
+fn sender_start(svc: tauri::State<'_, mvcore::sender::Service>) -> mvcore::sender::Status {
+    svc.start();
+    svc.status()
+}
+
+/// Joins the worker thread, which can take a moment while ffmpeg exits: keep it off the UI thread.
+#[tauri::command]
+async fn sender_stop(app: tauri::AppHandle) -> mvcore::sender::Status {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let svc = app.state::<mvcore::sender::Service>();
+        svc.stop();
+        svc.status()
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![platform, run_checks])
+        .manage(mvcore::sender::Service::default())
+        .invoke_handler(tauri::generate_handler![platform, run_checks, sender_status, sender_start, sender_stop])
         .run(tauri::generate_context!())
         .expect("error while running multiview");
 }

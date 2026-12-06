@@ -119,3 +119,45 @@ pub fn slug(text: &str) -> String {
     let s: String = s.trim_matches('-').chars().take(32).collect();
     if s.is_empty() { "device".into() } else { s }
 }
+
+/// The `.multiview` folder for scratch files and logs: the repo's if we're inside it, else ~/.multiview.
+pub fn state_dir() -> PathBuf {
+    let found = std::env::current_dir()
+        .ok()
+        .and_then(|cwd| cwd.ancestors().take(3).map(|d| d.join(".multiview")).find(|p| p.is_dir()));
+    let dir = found.unwrap_or_else(|| {
+        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default();
+        PathBuf::from(home).join(".multiview")
+    });
+    let _ = std::fs::create_dir_all(dir.join("scratch"));
+    let _ = std::fs::create_dir_all(dir.join("logs"));
+    dir
+}
+
+/// "wayland", "x11" or "" (not Linux, or no display).
+pub fn session_type() -> &'static str {
+    if std::env::consts::OS != "linux" {
+        return "";
+    }
+    if std::env::var_os("WAYLAND_DISPLAY").is_some() {
+        "wayland"
+    } else if std::env::var_os("DISPLAY").is_some() {
+        "x11"
+    } else {
+        ""
+    }
+}
+
+pub fn tcp_open(host: &str, port: u16, timeout: Duration) -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    match (host, port).to_socket_addrs() {
+        Ok(addrs) => addrs.into_iter().any(|a| TcpStream::connect_timeout(&a, timeout).is_ok()),
+        Err(_) => false,
+    }
+}
+
+pub fn tail_file(path: &std::path::Path, lines: usize) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let all: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    all[all.len().saturating_sub(lines)..].join("\n")
+}

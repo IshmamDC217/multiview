@@ -1,5 +1,9 @@
 //! The multiview core in Rust: replaces mvkit/ piece by piece, keeping docs/SPEC.md's check IDs.
+pub mod capture;
+pub mod config;
+pub mod discovery;
 pub mod doctor;
 pub mod encoders;
 pub mod media;
+pub mod sender;
 pub mod util;

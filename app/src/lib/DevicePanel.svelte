@@ -3,52 +3,58 @@
   import { cubicOut } from "svelte/easing";
   import MockScreen from "./MockScreen.svelte";
   import { onMount } from "svelte";
-  import { devices, hub, self } from "./state.svelte.js";
   import { checks, runChecks } from "./checks.svelte.js";
+  import { sender, setSharing, poll, headline, isOn } from "./sender.svelte.js";
 
   let { hostname } = $props();
-  let me = $derived(devices.find((d) => d.id === self.id));
-  let slot = $derived(devices.filter((d) => d.live).findIndex((d) => d.id === self.id) + 1);
-  let total = $derived(devices.filter((d) => d.live).length);
+  let on = $derived(isOn(sender.state));
+  let live = $derived(sender.state === "live");
+  let detail = $derived(
+    sender.state === "live" ? sender.url
+      : sender.state === "stopped" ? "Tap to put this screen on the wall"
+      : sender.message || "",
+  );
 
   let passing = $derived(checks.list.filter((c) => c.status === "PASS" || c.status === "WARN").length);
-  onMount(() => { if (!checks.list.length) runChecks("sender"); });
+  onMount(() => {
+    if (!checks.list.length) runChecks("sender");
+    return poll();
+  });
 
   function toggle() {
-    self.sharing = !self.sharing;
-    if (me) me.live = self.sharing;
+    if (!sender.busy) setSharing(!on);
   }
 </script>
 
 <section in:fly={{ y: 12, duration: 300, easing: cubicOut }}>
   <header>
     <span class="label">This device · {hostname}</span>
-    <h1>{self.id}</h1>
+    <h1>{sender.name || hostname}</h1>
     <div class="roles"><span class="role on">Sender</span><span class="role">Viewer</span><span class="role">Hub</span></div>
   </header>
 
   <div class="layout">
     <div class="preview-wrap">
-      <div class="preview" class:paused={!self.sharing}>
+      <div class="preview" class:paused={!live}>
         <MockScreen kind="code" />
-        <span class="badge"><span class="dot" class:live={self.sharing}></span>{self.sharing ? "On the wall" : "Paused"}</span>
+        <span class="badge"><span class="dot" class:live></span>{live ? "On the wall" : headline(sender.state)}</span>
       </div>
     </div>
 
     <div class="side">
-      <button class="card share" class:on={self.sharing} aria-pressed={self.sharing} onclick={toggle}>
+      <button class="card share" class:on class:error={sender.state === "error"} aria-pressed={on} disabled={sender.busy} onclick={toggle}>
         <span class="text">
-          <strong>{self.sharing ? "Sharing my screen" : "Not sharing"}</strong>
-          <span>{self.sharing && slot ? `Tile ${slot} of ${total} on ${hub.name}` : "Tap to put this screen back on the wall"}</span>
+          <strong>{headline(sender.state)}</strong>
+          <span class="detail">{detail}</span>
         </span>
         <span class="switch"><span class="knob"></span></span>
       </button>
 
       <div class="numbers">
-        <div class="card"><strong>{me?.fps ?? 0}</strong><span>fps</span></div>
-        <div class="card"><strong>{me?.mbps ?? 0}</strong><span>Mbps</span></div>
-        <div class="card"><strong>0.4s</strong><span>behind</span></div>
-        <div class="card"><strong>GPU</strong><span>{me?.encoder}</span></div>
+        <div class="card"><strong>30</strong><span>fps</span></div>
+        <div class="card"><strong>3.0</strong><span>Mbps</span></div>
+        <div class="card"><strong>{sender.encoder?.startsWith("libx264") ? "CPU" : sender.encoder ? "GPU" : "--"}</strong><span>{sender.encoder?.replace("h264_", "") ?? "encoder"}</span></div>
+        <div class="card"><strong title={sender.recipe ?? ""}>{sender.recipe ? sender.recipe.split("-").at(-1) : "--"}</strong><span>capture</span></div>
       </div>
 
       <div class="card checks">
@@ -102,6 +108,9 @@
   .share .text { display: flex; flex-direction: column; gap: 3px; }
   .share strong { font-size: 16px; font-weight: 500; }
   .share .text span { font-size: 13px; color: var(--muted); }
+  .share .detail { font-family: var(--mono); word-break: break-all; }
+  .share:disabled { cursor: progress; opacity: 0.8; }
+  .share.error .detail { color: #ff8a8a; font-family: var(--font); }
   .switch { width: 50px; height: 30px; flex: none; border-radius: 999px; padding: 3px; background: var(--standby); display: flex; transition: background 0.25s ease; }
   .knob { width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
   .share.on .switch { background: var(--accent); }

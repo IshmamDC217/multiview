@@ -17,8 +17,6 @@ export const viewers = $state([
 
 export const log = $state([{ t: "17:38:02", text: "hub up · nvenc" }]);
 
-// This device's own sender (the "This device" view).
-export const self = $state({ id: "linux", sharing: true });
 
 const stamp = () => new Date().toTimeString().slice(0, 8);
 
