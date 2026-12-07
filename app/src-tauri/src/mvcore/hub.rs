@@ -234,6 +234,8 @@ pub struct Status {
     pub restarts: u32,
     /// Clients playing /wall right now (TVs, viewers).
     pub watching: usize,
+    /// True when it is the login service that runs the hub, not this app.
+    pub external: bool,
 }
 
 /// This machine's LAN address: the source address the OS would use to reach the internet. A UDP

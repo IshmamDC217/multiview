@@ -19,7 +19,7 @@ import sys
 if sys.version_info < (3, 9):
     sys.exit("multiview needs Python 3.9 or newer")
 
-from mvkit import capture, config, discovery, encoders, hub, media, mediamtx, sender, viewer  # noqa: E402
+from mvkit import capture, config, discovery, encoders, hub, media, mediamtx, sender, util, viewer  # noqa: E402
 from mvkit.util import log, platform_label  # noqa: E402
 
 
@@ -70,10 +70,12 @@ def cmd_doctor(a) -> int:
 
 
 def cmd_send(a) -> int:
+    util.kill_children_on_exit()
     return sender.run(load(a))
 
 
 def cmd_hub(a) -> int:
+    util.kill_children_on_exit()
     return hub.serve(load(a))
 
 

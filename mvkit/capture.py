@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import media
 from .encoders import Encoder
-from .util import find_tool, os_name, run, session_type
+from .util import NO_WINDOW, find_tool, os_name, run, session_type
 
 
 @dataclass
@@ -118,12 +118,12 @@ class Pipeline:
         if recipe.pipe_cmd:
             shell = isinstance(recipe.pipe_cmd, str)
             self.producer = subprocess.Popen(recipe.pipe_cmd, shell=shell, stdout=subprocess.PIPE,
-                                             stderr=subprocess.DEVNULL)
+                                             stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
             stdin = self.producer.stdout
         self.cmd = ffmpeg_cmd(cfg, recipe, enc, output, seconds)
         self.proc = subprocess.Popen(self.cmd, stdin=stdin if stdin else subprocess.DEVNULL,
                                      stdout=subprocess.DEVNULL, stderr=stderr or subprocess.PIPE,
-                                     text=True, errors="replace")
+                                     text=True, errors="replace", creationflags=NO_WINDOW)
         if self.producer:
             self.producer.stdout.close()  # ffmpeg owns the read end now
 

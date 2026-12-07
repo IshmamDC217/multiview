@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { devices, hub } from "./state.svelte.js";
 
 // The hub on THIS device (Rust core). When it's live, the wall view shows its real tiles.
-export const local = $state({ state: "stopped", message: "", encoder: null, tiles: [], address: "", rtsp_port: 8554, restarts: 0, watching: 0, busy: false });
+export const local = $state({ state: "stopped", message: "", encoder: null, tiles: [], address: "", rtsp_port: 8554, restarts: 0, watching: 0, external: false, busy: false });
 
 export const inApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 

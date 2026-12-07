@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 
 // Live state of this device's sender (Rust core), polled while the app is open.
-export const sender = $state({ state: "stopped", name: "", url: null, recipe: null, encoder: null, message: "", since: 0, busy: false });
+export const sender = $state({ state: "stopped", name: "", url: null, recipe: null, encoder: null, message: "", since: 0, external: false, busy: false });
 
 async function call(cmd) {
   try {

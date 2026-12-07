@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from . import discovery, encoders, media, mediamtx
-from .util import LOGS, STATE, log, run
+from .util import LOGS, NO_WINDOW, STATE, log, run
 
 BG = "0x05060c"
 EMPTY = "0x0b0f17"
@@ -109,7 +109,8 @@ class Hub:
         conf = mediamtx.write_config(STATE / f"mediamtx-{self.tag}.yml", self.rtsp, self.api)
         self.mtx_log = open(LOGS / f"mediamtx-{self.tag}.log", "w")
         # cwd = .multiview: MediaMTX writes files next to itself (e.g. a self-signed auto.crt/auto.key).
-        self.mtx = subprocess.Popen([binary, str(conf)], stdout=self.mtx_log, stderr=subprocess.STDOUT, cwd=str(STATE))
+        self.mtx = subprocess.Popen([binary, str(conf)], stdout=self.mtx_log, stderr=subprocess.STDOUT, cwd=str(STATE),
+                                    creationflags=NO_WINDOW)
         deadline = time.monotonic() + 15
         while mediamtx.paths(self.api) is None:
             if self.mtx.poll() is not None or time.monotonic() > deadline:
@@ -148,7 +149,8 @@ class Hub:
         logf = open(LOGS / f"compositor-{self.tag}.log", "a")
         logf.write(f"\n--- {time.strftime('%H:%M:%S')} tiles={names or ['(none)']}\n")
         logf.flush()
-        self.comp = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=logf)
+        self.comp = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=logf,
+                                     creationflags=NO_WINDOW)
         self.current = names
         self.restarts += 1
 

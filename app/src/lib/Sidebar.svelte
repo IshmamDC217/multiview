@@ -26,6 +26,7 @@
       <strong>{local.state === "live" ? "Running on this device" : local.state === "starting" ? "Starting…" : local.state === "error" ? "Couldn't start" : "Not running here"}</strong>
       {#if local.state === "live"}
         <span class="addr">rtsp://{hub.address}/wall</span>
+        {#if local.external}<span class="addr note">Started at login. Stopping it lasts until the next login.</span>{/if}
       {:else if local.state === "error"}
         <span class="addr err">{local.message}</span>
       {:else}
@@ -87,6 +88,7 @@
   .hub strong { font-size: 17px; font-weight: 500; }
   .addr { font-size: 13px; color: var(--muted); font-family: var(--mono); word-break: break-all; }
   .addr.err { color: #ff8a8a; font-family: var(--font); }
+  .addr.note { font-family: var(--font); }
   .hub .btn { margin-top: 8px; padding: 9px 14px; }
   .hub .btn:disabled { opacity: 0.6; cursor: progress; }
   .row { display: flex; justify-content: space-between; align-items: center; }

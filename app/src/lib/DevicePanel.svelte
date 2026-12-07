@@ -10,7 +10,8 @@
   let on = $derived(isOn(sender.state));
   let live = $derived(sender.state === "live");
   let detail = $derived(
-    sender.state === "live" ? sender.url
+    sender.external ? "Started at login. Turning it off lasts until the next login."
+      : sender.state === "live" ? sender.url
       : sender.state === "stopped" ? "Tap to put this screen on the wall"
       : sender.message || "",
   );
@@ -42,7 +43,7 @@
     </div>
 
     <div class="side">
-      <button class="card share" class:on class:error={sender.state === "error"} aria-pressed={on} disabled={sender.busy} onclick={toggle}>
+      <button class="card share" class:on class:error={sender.state === "error"} class:external={sender.external} aria-pressed={on} disabled={sender.busy} onclick={toggle}>
         <span class="text">
           <strong>{headline(sender.state)}</strong>
           <span class="detail">{detail}</span>
@@ -111,6 +112,7 @@
   .share .detail { font-family: var(--mono); word-break: break-all; }
   .share:disabled { cursor: progress; opacity: 0.8; }
   .share.error .detail { color: #ff8a8a; font-family: var(--font); }
+  .share.external .detail { font-family: var(--font); }
   .switch { width: 50px; height: 30px; flex: none; border-radius: 999px; padding: 3px; background: var(--standby); display: flex; transition: background 0.25s ease; }
   .knob { width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
   .share.on .switch { background: var(--accent); }

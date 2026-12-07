@@ -76,6 +76,51 @@ def find_tool(name: str) -> str | None:
     return shutil.which(name)
 
 
+# Windows: a service started with pythonw has no console, so every console child (ffmpeg, MediaMTX)
+# would open its own visible window, and closing that window kills the stream. 0 elsewhere.
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+_JOB = None
+
+
+def kill_children_on_exit() -> None:
+    """Windows: put this process in a job object that ends its children (ffmpeg, MediaMTX) when it ends,
+    however it ends. Without it, stopping the login task or killing Python leaves them running.
+    Elsewhere the service manager (systemd, launchd) already stops the whole group."""
+    global _JOB
+    if os_name() != "windows" or _JOB:
+        return
+    import ctypes
+    from ctypes import wintypes
+
+    class Basic(ctypes.Structure):
+        _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                    ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                    ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                    ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                    ("SchedulingClass", wintypes.DWORD)]
+
+    class Extended(ctypes.Structure):
+        _fields_ = [("Basic", Basic), ("IoInfo", ctypes.c_uint64 * 6), ("ProcessMemoryLimit", ctypes.c_size_t),
+                    ("JobMemoryLimit", ctypes.c_size_t), ("PeakProcessMemoryUsed", ctypes.c_size_t),
+                    ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateJobObjectW.restype = wintypes.HANDLE
+    k.CreateJobObjectW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR]
+    k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    job = k.CreateJobObjectW(None, None)
+    info = Extended()
+    info.Basic.LimitFlags = 0x2000  # JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    # 9 = JobObjectExtendedLimitInformation. The handle is kept open for the life of this process.
+    if job and k.SetInformationJobObject(job, 9, ctypes.byref(info), ctypes.sizeof(info)) \
+            and k.AssignProcessToJobObject(job, k.GetCurrentProcess()):
+        _JOB = job
+
+
 def run(cmd, timeout: float = 30, binary: bool = False) -> subprocess.CompletedProcess:
     """Run and capture. A timeout returns code 124 instead of raising."""
     try:
@@ -83,6 +128,7 @@ def run(cmd, timeout: float = 30, binary: bool = False) -> subprocess.CompletedP
             cmd,
             capture_output=True,
             timeout=timeout,
+            creationflags=NO_WINDOW,
             **({} if binary else {"text": True, "errors": "replace"}),
         )
     except subprocess.TimeoutExpired as e:

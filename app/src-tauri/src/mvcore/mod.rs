@@ -8,4 +8,5 @@ pub mod hub;
 pub mod media;
 pub mod mediamtx;
 pub mod sender;
+pub mod service;
 pub mod util;

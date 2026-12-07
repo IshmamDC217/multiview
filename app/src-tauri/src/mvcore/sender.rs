@@ -53,6 +53,8 @@ pub struct Status {
     pub message: String,
     /// Unix seconds when `state` last changed.
     pub since: u64,
+    /// True when it is the login service that is sharing, not this app.
+    pub external: bool,
 }
 
 fn now() -> u64 {
