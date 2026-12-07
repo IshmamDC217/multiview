@@ -155,6 +155,7 @@ pub struct Pipeline {
 }
 
 fn quiet(cmd: &mut Command) -> &mut Command {
+    super::util::dies_with_parent(cmd);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

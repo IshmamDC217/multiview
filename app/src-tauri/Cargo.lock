@@ -1878,6 +1878,7 @@ name = "multiview-app"
 version = "0.1.0"
 dependencies = [
  "ctrlc",
+ "libc",
  "serde",
  "serde_json",
  "tauri",

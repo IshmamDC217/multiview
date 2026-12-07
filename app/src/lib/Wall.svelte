@@ -5,6 +5,10 @@
   import Tile from "./Tile.svelte";
   import { devices, hub, viewers, log } from "./state.svelte.js";
   import { local, inApp } from "./hub.svelte.js";
+  import { previewUrl } from "./preview.svelte.js";
+
+  // Tiles show the hub's copy of each device's stream (local hub for now).
+  const tileSrc = (id, big) => (local.state === "live" ? previewUrl(`rtsp://127.0.0.1:${local.rtsp_port}/${id}`, big ? 960 : 480) : null);
 
   let layout = $state("auto");
   const LAYOUTS = [["auto", "Auto"], ["2x2", "2×2"], ["3x3", "3×3"], ["focus", "Focus"]];
@@ -50,7 +54,7 @@
           in:scale={{ start: 0.85, duration: 350, easing: cubicOut }}
           out:fade={{ duration: 200 }}
         >
-          <Tile device={d} focused={i === 0} big={layout === "focus" && i === 0} />
+          <Tile device={d} focused={i === 0} big={layout === "focus" && i === 0} src={tileSrc(d.id, layout === "focus" && i === 0)} />
         </div>
       {/each}
       {#each { length: empty } as _}

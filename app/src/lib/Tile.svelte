@@ -1,10 +1,11 @@
 <script>
   import MockScreen from "./MockScreen.svelte";
-  let { device, focused = false, big = false } = $props();
+  import LivePicture from "./LivePicture.svelte";
+  let { device, focused = false, big = false, src = null } = $props();
 </script>
 
 <div class="tile" class:focused class:big>
-  <div class="screen"><MockScreen kind={device.screen} /></div>
+  <div class="screen"><MockScreen kind={device.screen} /><LivePicture {src} alt="{device.id} screen" /></div>
   <div class="umd">
     <span class="tally"></span>
     <span class="name">{device.id}</span>

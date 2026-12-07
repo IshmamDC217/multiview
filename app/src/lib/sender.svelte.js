@@ -3,11 +3,15 @@ import { invoke } from "@tauri-apps/api/core";
 // Live state of this device's sender (Rust core), polled while the app is open.
 export const sender = $state({ state: "stopped", name: "", url: null, recipe: null, encoder: null, message: "", since: 0, external: false, busy: false });
 
+const inApp = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
 async function call(cmd) {
+  if (!inApp()) return; // plain browser preview: no core to talk to
   try {
     Object.assign(sender, await invoke(cmd));
-  } catch {
-    // Plain browser preview: no core to talk to.
+  } catch (e) {
+    // Never fail silently: show what went wrong on the switch.
+    Object.assign(sender, { state: "error", message: `${cmd} failed: ${e}` });
   }
 }
 

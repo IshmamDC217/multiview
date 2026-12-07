@@ -161,3 +161,23 @@ pub fn tail_file(path: &std::path::Path, lines: usize) -> String {
     let all: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
     all[all.len().saturating_sub(lines)..].join("\n")
 }
+
+/// Make a long-running child die if the thread that spawned it goes away (app killed, crash, dev reload),
+/// instead of lingering and holding ports. Linux only for now (PR_SET_PDEATHSIG); elsewhere the app's
+/// normal shutdown path stops children. Our spawning threads live exactly as long as their children.
+pub fn dies_with_parent(cmd: &mut Command) -> &mut Command {
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::process::CommandExt;
+        // SAFETY: prctl is async-signal-safe and touches nothing but the child's own death signal.
+        unsafe {
+            cmd.pre_exec(|| {
+                if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGTERM) == -1 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
+    }
+    cmd
+}

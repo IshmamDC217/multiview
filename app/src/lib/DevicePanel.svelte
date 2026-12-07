@@ -2,6 +2,8 @@
   import { fly } from "svelte/transition";
   import { cubicOut } from "svelte/easing";
   import MockScreen from "./MockScreen.svelte";
+  import LivePicture from "./LivePicture.svelte";
+  import { previewUrl } from "./preview.svelte.js";
   import { onMount } from "svelte";
   import { checks, runChecks } from "./checks.svelte.js";
   import { sender, setSharing, poll, headline, isOn } from "./sender.svelte.js";
@@ -12,7 +14,7 @@
   let detail = $derived(
     sender.external ? "Started at login. Turning it off lasts until the next login."
       : sender.state === "live" ? sender.url
-      : sender.state === "stopped" ? "Tap to put this screen on the wall"
+      : sender.state === "stopped" ? "Turn on to put this screen on the wall"
       : sender.message || "",
   );
 
@@ -38,6 +40,8 @@
     <div class="preview-wrap">
       <div class="preview" class:paused={!live}>
         <MockScreen kind="code" />
+        <!-- What the hub actually receives from this device, not a local capture. -->
+        <LivePicture src={live ? previewUrl(sender.url, 960) : null} alt="This device as the hub sees it" />
         <span class="badge"><span class="dot" class:live></span>{live ? "On the wall" : headline(sender.state)}</span>
       </div>
     </div>
@@ -113,7 +117,9 @@
   .share:disabled { cursor: progress; opacity: 0.8; }
   .share.error .detail { color: #ff8a8a; font-family: var(--font); }
   .share.external .detail { font-family: var(--font); }
-  .switch { width: 50px; height: 30px; flex: none; border-radius: 999px; padding: 3px; background: var(--standby); display: flex; transition: background 0.25s ease; }
+  .switch { width: 50px; height: 30px; flex: none; border-radius: 999px; padding: 3px; background: var(--panel-strong); box-shadow: inset 0 0 0 1px var(--border); display: flex; transition: background 0.25s ease; }
+  .knob { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
+  .share:not(.on) .knob { background: var(--muted); }
   .knob { width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform 0.25s cubic-bezier(0.3, 1.4, 0.5, 1); }
   .share.on .switch { background: var(--accent); }
   .share.on .knob { transform: translateX(20px); }

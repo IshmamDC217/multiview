@@ -126,12 +126,21 @@ async fn hub_stop(app: tauri::AppHandle) -> mvcore::hub::Status {
     .unwrap_or_default()
 }
 
+/// Port of the local MJPEG preview server (0 if it could not start).
+struct PreviewPort(u16);
+
+#[tauri::command]
+fn preview_port(port: tauri::State<'_, PreviewPort>) -> u16 {
+    port.0
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .manage(mvcore::sender::Service::default())
         .manage(mvcore::hub::Service::default())
-        .invoke_handler(tauri::generate_handler![platform, run_checks, sender_status, sender_start, sender_stop, hub_status, hub_start, hub_stop])
+        .manage(PreviewPort(mvcore::preview::serve().unwrap_or(0)))
+        .invoke_handler(tauri::generate_handler![platform, run_checks, sender_status, sender_start, sender_stop, hub_status, hub_start, hub_stop, preview_port])
         .build(tauri::generate_context!())
         .expect("error while building multiview")
         .run(|app, event| {

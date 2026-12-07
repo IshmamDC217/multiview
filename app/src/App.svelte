@@ -6,6 +6,7 @@
   import { detect, chosenSkin, saveSkin } from "./lib/platform.js";
   import { simulate, devices, viewers, log } from "./lib/state.svelte.js";
   import { inApp, poll as pollHub } from "./lib/hub.svelte.js";
+  import { initPreview } from "./lib/preview.svelte.js";
 
   let platform = $state({ os: "linux", default_skin: "control", hostname: "" });
   let skin = $state("control");
@@ -22,6 +23,7 @@
       skin = chosenSkin(p.default_skin);
     });
     if (inApp()) {
+      initPreview();
       // Real mode: start empty and let the hub fill it. Viewers and the log become real in later slices.
       devices.splice(0);
       viewers.splice(0);

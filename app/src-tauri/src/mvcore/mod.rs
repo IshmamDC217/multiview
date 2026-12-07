@@ -7,6 +7,7 @@ pub mod encoders;
 pub mod hub;
 pub mod media;
 pub mod mediamtx;
+pub mod preview;
 pub mod sender;
 pub mod service;
 pub mod util;

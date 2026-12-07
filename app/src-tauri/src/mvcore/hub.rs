@@ -154,7 +154,7 @@ impl Hub {
         let log = File::create(state.join("logs").join(format!("mediamtx-{}.log", self.tag))).map_err(|e| e.to_string())?;
         let log2 = log.try_clone().map_err(|e| e.to_string())?;
         // cwd = .multiview: MediaMTX writes files next to itself (a self-signed auto.crt/auto.key).
-        let child = Command::new(bin).arg(&conf).current_dir(&state).stdin(Stdio::null()).stdout(log).stderr(log2).spawn().map_err(|e| e.to_string())?;
+        let child = util::dies_with_parent(&mut Command::new(bin)).arg(&conf).current_dir(&state).stdin(Stdio::null()).stdout(log).stderr(log2).spawn().map_err(|e| e.to_string())?;
         self.mtx = Some(child);
         let deadline = Instant::now() + Duration::from_secs(15);
         while mediamtx::paths(self.api).is_none() {
@@ -198,7 +198,7 @@ impl Hub {
         }
         let stderr = log.map(Stdio::from).unwrap_or_else(Stdio::null);
         if let Some(ff) = media::ffmpeg() {
-            self.comp = Command::new(ff).args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(stderr).spawn().ok();
+            self.comp = util::dies_with_parent(&mut Command::new(ff)).args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(stderr).spawn().ok();
         }
         self.current = Some(names);
         self.restarts += 1;

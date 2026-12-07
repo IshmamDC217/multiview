@@ -70,8 +70,14 @@ pub struct Service {
 
 impl Service {
     pub fn status(&self) -> Status {
-        let s = self.status.lock().unwrap().clone();
-        if s.state.is_empty() { Status { state: "stopped".into(), ..s } } else { s }
+        let mut s = self.status.lock().unwrap().clone();
+        if s.state.is_empty() {
+            s.state = "stopped".into();
+        }
+        if s.name.is_empty() {
+            s.name = config::load().0.name; // show the stream name before sharing starts
+        }
+        s
     }
 
     pub fn running(&self) -> bool {
